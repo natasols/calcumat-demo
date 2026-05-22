@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Completar para restar · Calcumat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root{
+            --ink:#06233f;
+            --muted:#64748b;
+            --cyan:#0891b2;
+            --teal:#14b8a6;
+            --green:#16a34a;
+            --red:#ef4444;
+            --paper:rgba(255,255,255,.84);
+            --shadow:0 24px 70px -48px rgba(15,23,42,.72);
+        }
+
+        .resta-app{
+            min-height:100vh;
+            color:var(--ink);
+            background:linear-gradient(145deg,#f3fafc 0%,#eef7fa 48%,#fff9f2 100%);
+        }
+        .resta-app::before{
+            content:"";
+            position:absolute;
+            inset:auto auto -22rem 50%;
+            width:64rem;
+            height:64rem;
+            transform:translateX(-50%);
+            background:radial-gradient(circle,rgba(34,211,238,.18),rgba(34,211,238,.06) 36%,transparent 66%);
+            pointer-events:none;
+        }
+        .resta-app::after{
+            content:"";
+            position:absolute;
+            left:50%;
+            top:58%;
+            width:58rem;
+            height:58rem;
+            transform:translate(-50%,-50%);
+            background:url('assets/calcumat-hands-bg.png') center/contain no-repeat;
+            opacity:.06;
+            filter:saturate(1.08);
+            pointer-events:none;
+        }
+
+        .resta-fade{ animation:restaFade .34s ease both; }
+        @keyframes restaFade{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+
+        .ten-frame{
+            display:grid;
+            grid-template-columns:repeat(5, minmax(3.4rem, 5rem));
+            grid-template-rows:repeat(2, minmax(3.4rem, 5rem));
+            border:4px solid #20384f;
+            border-radius:1rem;
+            overflow:hidden;
+            background:rgba(255,255,255,.88);
+            box-shadow:0 24px 60px -42px rgba(15,23,42,.75);
+        }
+        .ten-cell{
+            display:grid;
+            place-items:center;
+            min-height:4.5rem;
+            border-right:3px solid rgba(32,56,79,.62);
+            border-bottom:3px solid rgba(32,56,79,.62);
+            background:rgba(255,255,255,.62);
+        }
+        .ten-cell:nth-child(5),.ten-cell:nth-child(10){ border-right:0; }
+        .ten-cell:nth-child(n+6){ border-bottom:0; }
+        .counter{
+            width:74%;
+            aspect-ratio:1;
+            border-radius:999px;
+            box-shadow:inset 0 10px 18px rgba(255,255,255,.22),0 12px 24px -18px rgba(15,23,42,.55);
+            animation:counterIn .22s ease both;
+        }
+        .counter-known{ background:linear-gradient(145deg,#fb7185,#ef4444); }
+        .counter-missing{ background:linear-gradient(145deg,#4ade80,#16a34a); }
+        .counter-total{ background:linear-gradient(145deg,#fb7185,#ef4444); }
+        @keyframes counterIn{ from{ opacity:0; transform:scale(.88); } to{ opacity:1; transform:scale(1); } }
+
+        .frame-hidden{ opacity:0; transform:scale(.985); filter:blur(2px); pointer-events:none; }
+
+        .part-whole{
+            position:relative;
+            width:min(100%,25rem);
+            height:22rem;
+            margin-inline:auto;
+        }
+        .schema-lines{
+            position:absolute;
+            inset:0;
+            z-index:0;
+            pointer-events:none;
+        }
+        .schema-lines::before,.schema-lines::after{
+            content:"";
+            position:absolute;
+            left:50%;
+            top:38%;
+            width:10.4rem;
+            height:6px;
+            border-radius:999px;
+            background:rgba(15,23,42,.58);
+            transform-origin:left center;
+        }
+        .schema-lines::before{ transform:rotate(122deg); }
+        .schema-lines::after{ transform:rotate(58deg); }
+        .schema-circle{
+            position:absolute;
+            z-index:1;
+            display:grid;
+            place-items:center;
+            width:8.8rem;
+            height:8.8rem;
+            border:5px solid rgba(15,23,42,.58);
+            border-radius:999px;
+            background:#fff;
+            box-shadow:0 20px 50px -38px rgba(15,23,42,.72);
+            font-size:clamp(3.8rem,6vw,5.4rem);
+            line-height:1;
+            font-weight:420;
+            letter-spacing:-.06em;
+        }
+        .schema-total{ left:50%; top:0; transform:translateX(-50%); color:#020617; }
+        .schema-left{ left:7%; bottom:0; color:#ef4444; }
+        .schema-right{ right:7%; bottom:0; color:#16a34a; }
+
+        .math-expression{
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            flex-wrap:wrap;
+            gap:clamp(.85rem,1.6vw,1.35rem);
+            font-size:clamp(2.5rem,5.8vw,4.85rem);
+            line-height:1;
+            letter-spacing:-.055em;
+            font-weight:430;
+            color:var(--ink);
+        }
+        .math-expression .blank{
+            display:inline-grid;
+            place-items:center;
+            min-width:1.55em;
+            height:1.02em;
+            border-bottom:.09em solid rgba(8,145,178,.72);
+            color:transparent;
+        }
+        .math-expression .answer-green{ color:var(--green); }
+        .math-expression .answer-red{ color:var(--red); }
+        .reason-line{
+            margin-top:.35rem;
+            text-align:center;
+            color:#475569;
+            font-size:clamp(1rem,1.55vw,1.2rem);
+            font-weight:520;
+            letter-spacing:-.025em;
+        }
+        .reason-line .red,.reason-line .green{ color:inherit; }
+
+        .system-card{
+            min-height:5.25rem;
+            border:1px solid rgba(207,250,254,.95);
+            border-radius:1.5rem;
+            background:rgba(236,254,255,.62);
+            padding:1rem 1.25rem;
+            color:#0e7490;
+        }
+        .system-number{ font-size:clamp(3rem,6vw,4.75rem); line-height:1; font-weight:420; letter-spacing:-.06em; }
+        .system-phrase{ margin-top:.25rem; color:#475569; font-size:clamp(.95rem,1.35vw,1.08rem); font-weight:520; }
+
+        .relation-card{
+            display:grid;
+            gap:.75rem;
+        }
+        .relation-line{
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            gap:.5rem;
+            border:1px solid rgba(226,232,240,.95);
+            border-radius:1.35rem;
+            background:rgba(255,255,255,.82);
+            padding:.85rem 1rem;
+            color:var(--ink);
+            font-size:clamp(1.5rem,3vw,2.25rem);
+            font-weight:430;
+            letter-spacing:-.045em;
+            box-shadow:0 18px 42px -36px rgba(15,23,42,.62);
+        }
+        .relation-line:first-child{ border-color:rgba(207,250,254,.95); background:rgba(236,254,255,.66); }
+        .relation-line .green{ color:var(--green); }
+        .relation-line .red{ color:var(--red); }
+
+
+        .family-builder{
+            display:grid;
+            grid-template-columns:minmax(0,1fr) minmax(18rem,24rem);
+            align-items:center;
+            gap:clamp(1.5rem,4vw,3.25rem);
+            width:100%;
+            max-width:68rem;
+        }
+        .family-title{
+            color:var(--ink);
+            font-size:clamp(1.45rem,2.45vw,2.05rem);
+            font-weight:650;
+            letter-spacing:-.045em;
+        }
+        .operation-family{
+            display:grid;
+            gap:.85rem;
+            width:min(100%,33rem);
+            margin-inline:auto;
+        }
+        .operation-row{
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            gap:clamp(.55rem,1.2vw,.9rem);
+            color:var(--ink);
+            font-size:clamp(2.2rem,4.4vw,3.65rem);
+            line-height:1;
+            font-weight:430;
+            letter-spacing:-.055em;
+        }
+        .drop-box{
+            display:grid;
+            place-items:center;
+            width:clamp(4.5rem,7vw,6rem);
+            height:clamp(4rem,6.4vw,5.55rem);
+            border:4px solid #173766;
+            border-radius:1rem;
+            background:rgba(255,255,255,.82);
+            color:var(--ink);
+            font:inherit;
+            font-size:clamp(2rem,4vw,3.3rem);
+            box-shadow:0 18px 42px -34px rgba(15,23,42,.58);
+            transition:transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+        }
+        .drop-box:not(.is-locked){ cursor:pointer; }
+        .drop-box.is-filled{ background:rgba(236,254,255,.82); border-color:#0891b2; }
+        .drop-box.is-correct{ background:rgba(240,253,244,.9); border-color:#16a34a; color:#15803d; }
+        .operation-row.is-wrong .drop-box{ animation:softShake .32s ease both; border-color:#fb7185; background:rgba(255,241,242,.9); }
+        @keyframes softShake{ 0%,100%{ transform:translateX(0); } 35%{ transform:translateX(-5px); } 70%{ transform:translateX(4px); } }
+        .schema-circle.is-draggable{
+            cursor:grab;
+            transition:transform .2s ease, box-shadow .2s ease, outline-color .2s ease;
+        }
+        .schema-circle.is-draggable:hover,.schema-circle.is-selected{
+            transform:translateX(-50%) translateY(-3px) scale(1.02);
+            outline:4px solid rgba(8,145,178,.18);
+            outline-offset:5px;
+        }
+        .schema-left.is-draggable:hover,.schema-left.is-selected{ transform:translateY(-3px) scale(1.02); }
+        .schema-right.is-draggable:hover,.schema-right.is-selected{ transform:translateY(-3px) scale(1.02); }
+        .family-feedback{
+            min-height:2rem;
+            color:#64748b;
+            font-size:.95rem;
+            font-weight:620;
+            text-align:center;
+        }
+        .family-feedback.success{ color:#15803d; }
+        .family-feedback.retry{ color:#be123c; }
+
+        @media (max-width:980px){
+            .family-builder{ grid-template-columns:1fr; }
+        }
+
+        .side-status{
+            min-height:5.1rem;
+            display:grid;
+            place-items:center;
+            border-radius:1.5rem;
+            background:rgba(236,254,255,.44);
+            border:1px solid rgba(207,250,254,.72);
+        }
+        .hourglass{
+            display:grid;
+            place-items:center;
+            width:4.1rem;
+            height:4.1rem;
+            border-radius:1.35rem;
+            background:rgba(255,255,255,.82);
+            font-size:2rem;
+            box-shadow:0 16px 34px -26px rgba(15,23,42,.58);
+            animation:pulseSoft 1s ease-in-out infinite alternate;
+        }
+        @keyframes pulseSoft{ from{ transform:scale(.98); opacity:.72; } to{ transform:scale(1.02); opacity:1; } }
+
+        .family-button.is-active{
+            background:linear-gradient(135deg,#0891b2,#14b8a6);
+            color:white;
+            border-color:transparent;
+            box-shadow:0 18px 34px -24px rgba(8,145,178,.95);
+        }
+
+        @media (max-width:900px){
+            .ten-frame{ grid-template-columns:repeat(5,minmax(2.9rem,4rem)); grid-template-rows:repeat(2,minmax(2.9rem,4rem)); }
+            .ten-cell{ min-height:3.55rem; }
+            .part-whole{ width:min(100%,20rem); height:18rem; }
+            .schema-circle{ width:7rem; height:7rem; border-width:4px; }
+            .schema-lines::before,.schema-lines::after{ width:8.2rem; }
+        }
+    </style>
+</head>
+<body>
+<div id="resta-app" class="resta-app relative overflow-hidden">
+        <main class="relative z-10 mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">
+            <header class="rounded-[1.85rem] border border-white/80 bg-white/78 p-4 shadow-[0_24px_70px_-45px_rgba(15,23,42,0.65)] backdrop-blur sm:p-5">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <a href="#" onclick="event.preventDefault()" class="inline-flex items-center text-sm font-medium text-slate-500 transition hover:text-emerald-700">← Volver a 1° Básico</a>
+                        <div class="mt-3 flex items-center gap-4">
+                            <img src="assets/calcumat-hands-bg.png" alt="Calcumat" class="h-12 w-20 object-contain drop-shadow-[0_14px_20px_rgba(15,23,42,.10)]">
+                            <span class="hidden h-9 w-px bg-slate-200 sm:block"></span>
+                            <span class="rounded-3xl border border-emerald-100 bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 shadow-[0_16px_34px_-28px_rgba(15,23,42,0.45)]">Calcumat 1°</span>
+                        </div>
+                    </div>
+                    <div class="max-w-2xl lg:text-right">
+                        <h1 class="text-3xl font-semibold tracking-[-0.04em] text-[#06233f] sm:text-4xl">Completar para restar</h1>
+                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-[0.95rem] lg:ml-auto">Usa sumas conocidas para descubrir restas relacionadas.</p>
+                    </div>
+                </div>
+            </header>
+
+            <section class="mt-4 grid flex-1 gap-4 xl:grid-cols-[1fr_17rem]">
+                <div class="rounded-[2rem] border border-white/80 bg-white/70 p-4 shadow-[0_24px_70px_-45px_rgba(15,23,42,0.62)] backdrop-blur">
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-[1.5rem] border border-white/80 bg-white/62 px-4 py-3 shadow-[0_18px_50px_-42px_rgba(15,23,42,.62)]">
+                        <div>
+                            <p class="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-emerald-700">Familia aditiva</p>
+                            <h2 id="family-title" class="mt-0.5 text-xl font-semibold tracking-[-0.04em] text-[#06233f]">Sumas que dan 7</h2>
+                        </div>
+                        <div id="progress-pill" class="rounded-2xl bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-100">Ejercicio 1 de 3</div>
+                    </div>
+
+                    <div id="workspace" class="resta-fade mt-4 grid min-h-[31rem] place-items-center rounded-[1.75rem] bg-[radial-gradient(circle_at_50%_40%,rgba(34,211,238,0.13),transparent_38%),linear-gradient(145deg,rgba(255,255,255,.82),rgba(255,255,255,.48))] p-4 ring-1 ring-white/80"></div>
+                </div>
+
+                <aside class="rounded-[2rem] border border-white/80 bg-white/72 p-4 shadow-[0_24px_70px_-45px_rgba(15,23,42,0.62)] backdrop-blur">
+                    <div class="grid gap-3 xl:sticky xl:top-4">
+                        <div class="rounded-[1.5rem] bg-white/76 p-3 ring-1 ring-white/80">
+                            <p class="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-500">Elegir familia</p>
+                            <div id="family-buttons" class="grid grid-cols-2 gap-2"></div>
+                        </div>
+                        <div id="status-slot" class="side-status"></div>
+                        <button id="verify-btn" class="rounded-2xl bg-gradient-to-br from-cyan-600 to-teal-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_16px_30px_-20px_rgba(8,145,178,0.9)] transition hover:-translate-y-0.5" type="button">Verificar</button>
+                        <button id="next-btn" class="hidden rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50" type="button">Siguiente ejercicio</button>
+                        <button id="reset-btn" class="rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-100 transition hover:bg-emerald-50" type="button">Reiniciar rutina</button>
+                    </div>
+                </aside>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        (() => {
+            const workspace = document.getElementById('workspace');
+            const familyTitle = document.getElementById('family-title');
+            const progressPill = document.getElementById('progress-pill');
+            const familyButtons = document.getElementById('family-buttons');
+            const verifyBtn = document.getElementById('verify-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const statusSlot = document.getElementById('status-slot');
+            const resetBtn = document.getElementById('reset-btn');
+            const STORAGE_KEY = 'calcumat_completar_restar_recent_v1';
+            const FAMILY_KEY = 'calcumat_completar_restar_family_v1';
+            const cycleTotal = 3;
+            const families = [5,6,7,8,9,10,'mixto'];
+            let selectedFamily = localStorage.getItem(FAMILY_KEY) || '7';
+            let routine = [];
+            let index = 0;
+            let phase = 'sum';
+            let verified = false;
+            let promptState = 'ready';
+            let coveredTimer = null;
+            let relationSlots = [];
+            let relationCorrect = [];
+            let relationWrongRows = [];
+            let relationFeedback = '';
+            let relationSolved = false;
+            let selectedSchemaValue = null;
+
+            function familyLabel(family) {
+                return family === 'mixto' ? 'Modo mixto' : `Sumas que dan ${family}`;
+            }
+
+            function pairsForTotal(total) {
+                const pairs = [];
+                const start = 1;
+                for (let a = start; a <= Math.floor(total / 2); a++) {
+                    const b = total - a;
+                    pairs.push({ total, a, b, key:`${total}:${a}:${b}` });
+                }
+                return pairs;
+            }
+
+            function readRecent() {
+                try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+                catch (_) { return {}; }
+            }
+
+            function writeRecent(family, exercises) {
+                const recent = readRecent();
+                recent[family] = exercises.map(ex => ex.key).slice(-6);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
+            }
+
+            function shuffle(items) {
+                const arr = [...items];
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            }
+
+            function buildPool(family) {
+                if (family === 'mixto') return [5,6,7,8,9,10].flatMap(pairsForTotal);
+                return pairsForTotal(Number(family));
+            }
+
+            function buildRoutine() {
+                const pool = buildPool(selectedFamily);
+                const recent = readRecent();
+                const recentKeys = new Set(recent[selectedFamily] || []);
+                const lastFirstKey = recent[`${selectedFamily}:lastFirst`] || null;
+                let preferred = shuffle(pool.filter(ex => !recentKeys.has(ex.key)));
+                let fallback = shuffle(pool.filter(ex => recentKeys.has(ex.key)));
+                routine = [...preferred, ...fallback].slice(0, cycleTotal);
+                if (routine.length < cycleTotal) routine = shuffle(pool).slice(0, cycleTotal);
+
+                if (routine.length > 1 && routine[0]?.key === lastFirstKey) {
+                    const swapIndex = routine.findIndex((exercise, i) => i > 0 && exercise.key !== lastFirstKey);
+                    if (swapIndex > 0) [routine[0], routine[swapIndex]] = [routine[swapIndex], routine[0]];
+                }
+
+                writeRecent(selectedFamily, routine);
+                const updatedRecent = readRecent();
+                updatedRecent[`${selectedFamily}:lastFirst`] = routine[0]?.key || null;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedRecent));
+
+                index = 0;
+                phase = 'sum';
+                verified = false;
+                promptState = 'ready';
+                updateChrome();
+                render();
+            }
+
+            function current() { return routine[index]; }
+
+            function updateChrome() {
+                familyTitle.textContent = familyLabel(selectedFamily);
+                progressPill.textContent = `Ejercicio ${Math.min(index + 1, cycleTotal)} de ${cycleTotal}`;
+                [...familyButtons.querySelectorAll('button')].forEach(button => {
+                    button.classList.toggle('is-active', button.dataset.family === String(selectedFamily));
+                });
+            }
+
+            function renderFamilyButtons() {
+                familyButtons.innerHTML = families.map(family => `
+                    <button type="button" data-family="${family}" class="family-button rounded-2xl border border-slate-200 bg-white/80 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:-translate-y-0.5 hover:bg-cyan-50">
+                        ${family === 'mixto' ? 'Mixto' : family}
+                    </button>
+                `).join('');
+                familyButtons.querySelectorAll('button').forEach(button => {
+                    button.addEventListener('click', () => {
+                        selectedFamily = button.dataset.family;
+                        localStorage.setItem(FAMILY_KEY, selectedFamily);
+                        buildRoutine();
+                    });
+                });
+            }
+
+            function knownPositions(ex) {
+                if (ex.total === 5) {
+                    return new Set([1,2,3,4,5].slice(0, ex.a));
+                }
+                return new Set([6,7,8,9,10].slice(0, ex.a));
+            }
+
+            function missingPositions(ex) {
+                if (ex.total === 5) {
+                    return new Set([1,2,3,4,5].slice(ex.a, ex.total));
+                }
+
+                const top = [1,2,3,4,5].slice(0, Math.min(5, ex.b));
+                const remaining = ex.b - top.length;
+                const bottom = [];
+                for (let pos = 6 + ex.a; pos <= 10 && bottom.length < remaining; pos++) {
+                    bottom.push(pos);
+                }
+                return new Set([...top, ...bottom]);
+            }
+
+            function cellsFor(ex, mode) {
+                const known = knownPositions(ex);
+                const missing = verified ? missingPositions(ex) : new Set();
+                return Array.from({ length:10 }, (_, i) => {
+                    const pos = i + 1;
+                    let cls = '';
+                    if (mode === 'sum') {
+                        if (known.has(pos)) cls = 'counter counter-known';
+                        else if (missing.has(pos)) cls = 'counter counter-missing';
+                    }
+                    if (mode === 'rest') {
+                        if (known.has(pos)) cls = 'counter counter-total';
+                        else if (missing.has(pos)) cls = 'counter counter-missing';
+                    }
+                    return `<div class="ten-cell">${cls ? `<span class="${cls}"></span>` : ''}</div>`;
+                }).join('');
+            }
+
+            function tenFrame(ex, mode, hidden = false) {
+                if (promptState === 'ready') {
+                    return `<div class="min-h-[13rem] grid place-items-center"></div>`;
+                }
+                return `
+                    <div class="min-h-[13rem] grid place-items-center">
+                        <div id="ten-frame" class="ten-frame ${hidden ? 'frame-hidden' : ''}">${cellsFor(ex, mode)}</div>
+                    </div>
+                `;
+            }
+
+            function schema(ex, showMissing = false) {
+                return `
+                    <div class="part-whole" aria-label="Esquema parte todo">
+                        <div class="schema-lines"></div>
+                        <div class="schema-circle schema-total">${ex.total}</div>
+                        <div class="schema-circle schema-left">${ex.a}</div>
+                        <div class="schema-circle schema-right">${showMissing ? ex.b : ''}</div>
+                    </div>
+                `;
+            }
+
+            function relationSchema(ex) {
+                return `
+                    <div class="part-whole" aria-label="Esquema parte todo interactivo">
+                        <div class="schema-lines"></div>
+                        <button type="button" draggable="true" data-schema-value="${ex.total}" class="schema-circle schema-total is-draggable">${ex.total}</button>
+                        <button type="button" draggable="true" data-schema-value="${ex.a}" class="schema-circle schema-left is-draggable">${ex.a}</button>
+                        <button type="button" draggable="true" data-schema-value="${ex.b}" class="schema-circle schema-right is-draggable">${ex.b}</button>
+                    </div>
+                `;
+            }
+
+            function relationExpected(ex) {
+                return [
+                    [ex.a, ex.b, ex.total],
+                    [ex.b, ex.a, ex.total],
+                    [ex.total, ex.a, ex.b],
+                    [ex.total, ex.b, ex.a],
+                ];
+            }
+
+            function rowKey(row) {
+                return row.join(':');
+            }
+
+            function allowedRowsFor(rowIndex, ex) {
+                const additionRows = [
+                    [ex.a, ex.b, ex.total],
+                    [ex.b, ex.a, ex.total],
+                ];
+                const subtractionRows = [
+                    [ex.total, ex.a, ex.b],
+                    [ex.total, ex.b, ex.a],
+                ];
+                return rowIndex < 2 ? additionRows : subtractionRows;
+            }
+
+            function relationOperators() {
+                return [ ['+','='], ['+','='], ['−','='], ['−','='] ];
+            }
+
+            function resetRelationState() {
+                relationSlots = Array.from({ length:4 }, () => [null, null, null]);
+                relationCorrect = [false, false, false, false];
+                relationWrongRows = [];
+                relationFeedback = 'Arrastra los números del esquema para completar cada expresión.';
+                relationSolved = false;
+                selectedSchemaValue = null;
+            }
+
+            function allRelationSlotsFilled() {
+                return relationSlots.every(row => row.every(value => value !== null));
+            }
+
+            function relationRowsHtml() {
+                const ops = relationOperators();
+                return relationSlots.map((row, rowIndex) => {
+                    const [op, eq] = ops[rowIndex];
+                    const rowState = relationCorrect[rowIndex] ? 'is-correct' : (relationWrongRows.includes(rowIndex) ? 'is-wrong' : '');
+                    return `
+                        <div class="operation-row ${rowState}" data-row="${rowIndex}">
+                            ${dropBox(rowIndex, 0)}
+                            <span>${op}</span>
+                            ${dropBox(rowIndex, 1)}
+                            <span>${eq}</span>
+                            ${dropBox(rowIndex, 2)}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            function dropBox(row, col) {
+                const value = relationSlots[row][col];
+                const locked = relationCorrect[row];
+                return `<button type="button" class="drop-box ${value !== null ? 'is-filled' : ''} ${locked ? 'is-correct is-locked' : ''}" data-row="${row}" data-col="${col}" ${locked ? 'disabled' : ''}>${value ?? ''}</button>`;
+            }
+
+            function expression(ex) {
+                if (phase === 'sum') {
+                    return verified
+                        ? `<div class="math-expression"><span class="answer-red">${ex.a}</span><span>+</span><span class="answer-green">${ex.b}</span><span>=</span><span>${ex.total}</span></div>`
+                        : `<div class="math-expression"><span class="answer-red">${ex.a}</span><span>+</span><span class="blank">__</span><span>=</span><span>${ex.total}</span></div>`;
+                }
+                return verified
+                    ? `<div class="math-expression"><span>${ex.total}</span><span>−</span><span class="answer-red">${ex.a}</span><span>=</span><span class="answer-green">${ex.b}</span></div>`
+                    : `<div class="math-expression"><span>${ex.total}</span><span>−</span><span class="answer-red">${ex.a}</span><span>=</span><span class="blank">__</span></div>`;
+            }
+
+            function systematization(ex) {
+                if (!verified) return ``;
+                if (phase === 'sum') {
+                    return `<div class="system-card"><div class="system-number text-emerald-600">${ex.b}</div><div class="system-phrase">faltan ${ex.b} para completar ${ex.total}</div></div>`;
+                }
+                return `<div class="system-card"><div class="system-number text-emerald-600">${ex.b}</div><div class="system-phrase">si ${ex.a} y ${ex.b} hacen ${ex.total}, entonces ${ex.total} menos ${ex.a} es ${ex.b}</div></div>`;
+            }
+
+            function renderPrompt() {
+                const ex = current();
+                const mode = phase === 'sum' ? 'sum' : 'rest';
+                const isReady = promptState === 'ready';
+                const isThinking = promptState === 'thinking';
+                const isVerified = promptState === 'verified';
+                const title = phase === 'sum'
+                    ? `¿Cuánto le falta al ${ex.a} para completar ${ex.total}?`
+                    : `Para ${ex.total} − ${ex.a}, piensa: ${ex.a} + ___ = ${ex.total}.`;
+                workspace.classList.remove('resta-fade');
+                void workspace.offsetWidth;
+                workspace.classList.add('resta-fade');
+
+                if (isReady) {
+                    workspace.innerHTML = `<div class="min-h-[28rem]"></div>`;
+                    updateControls();
+                    return;
+                }
+
+                workspace.innerHTML = `
+                    <div class="grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.08fr_.92fr]">
+                        <div class="grid place-items-center gap-4">
+                            <p class="text-center text-xl font-semibold tracking-[-0.03em] text-[#06233f] sm:text-2xl">${title}</p>
+                            ${tenFrame(ex, mode, isThinking)}
+                            ${expression(ex)}
+                            ${phase === 'rest' && isVerified ? `<div class="reason-line">${ex.total} − ${ex.a} = ${ex.b} porque ${ex.a} + ${ex.b} = ${ex.total}</div>` : ''}
+                        </div>
+                        <div class="grid place-items-center">
+                            ${schema(ex, isVerified)}
+                        </div>
+                    </div>
+                `;
+                updateControls();
+                startCoverTimer();
+            }
+
+            function updateControls() {
+                const ready = promptState === 'ready';
+                const observing = promptState === 'observing';
+                const thinking = promptState === 'thinking';
+                const done = promptState === 'verified';
+                statusSlot.innerHTML = observing ? `<div class="hourglass">⏳</div>` : ``;
+                statusSlot.classList.toggle('hidden', !observing);
+                verifyBtn.textContent = ready ? 'Iniciar ejercicio' : 'Verificar';
+                verifyBtn.classList.toggle('hidden', !(ready || thinking));
+                nextBtn.classList.toggle('hidden', !done);
+                nextBtn.textContent = 'Siguiente fase';
+            }
+
+            function renderRelations() {
+                const ex = current();
+                workspace.classList.remove('resta-fade');
+                void workspace.offsetWidth;
+                workspace.classList.add('resta-fade');
+                workspace.innerHTML = `
+                    <div class="family-builder">
+                        <div class="grid gap-5">
+                            <h2 class="family-title whitespace-nowrap">Forma la familia de operaciones</h2>
+                            <div class="operation-family">
+                                ${relationRowsHtml()}
+                            </div>
+                            <div class="family-feedback ${relationSolved ? 'success' : (relationWrongRows.length ? 'retry' : '')}">${relationFeedback}</div>
+                        </div>
+                        <div class="grid place-items-center">
+                            ${relationSchema(ex)}
+                        </div>
+                    </div>
+                `;
+                bindRelationInteractions();
+                updateRelationControls();
+            }
+
+            function bindRelationInteractions() {
+                workspace.querySelectorAll('[data-schema-value]').forEach(button => {
+                    button.addEventListener('dragstart', event => {
+                        selectedSchemaValue = Number(button.dataset.schemaValue);
+                        event.dataTransfer.setData('text/plain', button.dataset.schemaValue);
+                    });
+                    button.addEventListener('click', () => {
+                        selectedSchemaValue = Number(button.dataset.schemaValue);
+                        workspace.querySelectorAll('[data-schema-value]').forEach(el => el.classList.toggle('is-selected', el === button));
+                    });
+                });
+
+                workspace.querySelectorAll('.drop-box:not(.is-locked)').forEach(box => {
+                    box.addEventListener('dragover', event => event.preventDefault());
+                    box.addEventListener('drop', event => {
+                        event.preventDefault();
+                        const value = Number(event.dataTransfer.getData('text/plain'));
+                        fillRelationSlot(box, value);
+                    });
+                    box.addEventListener('click', () => {
+                        const row = Number(box.dataset.row);
+                        const col = Number(box.dataset.col);
+                        if (relationCorrect[row]) return;
+                        if (relationSlots[row][col] !== null) {
+                            relationSlots[row][col] = null;
+                            relationWrongRows = relationWrongRows.filter(item => item !== row);
+                            relationFeedback = 'Puedes volver a ubicar ese número.';
+                            renderRelations();
+                            return;
+                        }
+                        if (selectedSchemaValue !== null) fillRelationSlot(box, selectedSchemaValue);
+                    });
+                });
+            }
+
+            function fillRelationSlot(box, value) {
+                const row = Number(box.dataset.row);
+                const col = Number(box.dataset.col);
+                if (relationCorrect[row] || Number.isNaN(value)) return;
+                relationSlots[row][col] = value;
+                relationWrongRows = relationWrongRows.filter(item => item !== row);
+                relationFeedback = allRelationSlotsFilled()
+                    ? 'Ya puedes validar la familia de operaciones.'
+                    : 'Sigue completando las expresiones.';
+                renderRelations();
+            }
+
+            function updateRelationControls() {
+                statusSlot.classList.add('hidden');
+                verifyBtn.textContent = 'Validar';
+                verifyBtn.classList.toggle('hidden', relationSolved || !allRelationSlotsFilled());
+                nextBtn.classList.toggle('hidden', !relationSolved);
+                nextBtn.textContent = index === cycleTotal - 1 ? 'Finalizar rutina' : 'Siguiente ejercicio';
+            }
+
+            function validateRelations() {
+                const ex = current();
+                relationWrongRows = [];
+                const acceptedKeys = new Set(
+                    relationSlots
+                        .map((row, rowIndex) => relationCorrect[rowIndex] ? rowKey(row) : null)
+                        .filter(Boolean)
+                );
+
+                relationSlots.forEach((row, rowIndex) => {
+                    if (relationCorrect[rowIndex]) return;
+                    const key = rowKey(row);
+                    const allowed = allowedRowsFor(rowIndex, ex).map(rowKey);
+                    const isDouble = ex.a === ex.b;
+                    const ok = allowed.includes(key) && (isDouble || !acceptedKeys.has(key));
+
+                    if (ok) {
+                        relationCorrect[rowIndex] = true;
+                        acceptedKeys.add(key);
+                    } else {
+                        relationWrongRows.push(rowIndex);
+                        relationSlots[rowIndex] = [null, null, null];
+                    }
+                });
+
+                relationSolved = relationCorrect.every(Boolean);
+                relationFeedback = relationSolved
+                    ? '¡Muy bien! La familia de operaciones quedó completa.'
+                    : 'Revisemos las expresiones marcadas e inténtalo otra vez.';
+                renderRelations();
+            }
+
+            function startCoverTimer() {
+                clearTimeout(coveredTimer);
+                if (promptState !== 'observing') return;
+                coveredTimer = setTimeout(() => {
+                    promptState = 'thinking';
+                    renderPrompt();
+                }, 5000);
+            }
+
+            function render() {
+                updateChrome();
+                if (phase === 'relations') renderRelations();
+                else renderPrompt();
+            }
+
+            function verify() {
+                if (phase === 'relations') {
+                    validateRelations();
+                    return;
+                }
+                if (promptState === 'ready') {
+                    verified = false;
+                    promptState = 'observing';
+                    renderPrompt();
+                    return;
+                }
+                verified = true;
+                promptState = 'verified';
+                clearTimeout(coveredTimer);
+                renderPrompt();
+            }
+
+            function next() {
+                if (phase === 'sum') {
+                    phase = 'rest';
+                    verified = false;
+                    promptState = 'ready';
+                    render();
+                    return;
+                }
+                if (phase === 'rest') {
+                    phase = 'relations';
+                    verified = true;
+                    promptState = 'verified';
+                    resetRelationState();
+                    render();
+                    return;
+                }
+                if (index < cycleTotal - 1) {
+                    index++;
+                    phase = 'sum';
+                    verified = false;
+                    promptState = 'ready';
+                    render();
+                    return;
+                }
+                workspace.innerHTML = `
+                    <div class="resta-fade grid place-items-center gap-4 text-center">
+                        <img src="assets/calcumat-hands-bg.png" alt="Calcumat" class="h-20 w-28 object-contain drop-shadow-[0_14px_20px_rgba(15,23,42,.10)]">
+                        <h2 class="text-4xl font-semibold tracking-[-0.05em] text-[#06233f]">¡Muy bien!</h2>
+                        <p class="max-w-md text-sm leading-6 text-slate-500">Rutina completada. Volvimos a usar sumas conocidas para pensar restas relacionadas.</p>
+                    </div>
+                `;
+                verifyBtn.classList.add('hidden');
+                nextBtn.classList.add('hidden');
+                statusSlot.classList.add('hidden');
+                progressPill.textContent = 'Rutina finalizada';
+            }
+
+            verifyBtn.addEventListener('click', verify);
+            nextBtn.addEventListener('click', next);
+            resetBtn.addEventListener('click', buildRoutine);
+            renderFamilyButtons();
+            buildRoutine();
+        })();
+    </script>
+</body>
+</html>
