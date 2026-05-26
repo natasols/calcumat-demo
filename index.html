@@ -347,6 +347,7 @@
                             <div id="family-buttons" class="grid grid-cols-2 gap-2"></div>
                         </div>
                         <div id="status-slot" class="side-status"></div>
+                        <button id="review-btn" class="hidden rounded-2xl bg-white px-4 py-2 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-100 transition hover:bg-cyan-50" type="button">Ver de nuevo</button>
                         <button id="verify-btn" class="rounded-2xl bg-gradient-to-br from-cyan-600 to-teal-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_16px_30px_-20px_rgba(8,145,178,0.9)] transition hover:-translate-y-0.5" type="button">Verificar</button>
                         <button id="next-btn" class="hidden rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50" type="button">Siguiente ejercicio</button>
                         <button id="reset-btn" class="rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-100 transition hover:bg-emerald-50" type="button">Reiniciar rutina</button>
@@ -365,6 +366,7 @@
             const verifyBtn = document.getElementById('verify-btn');
             const nextBtn = document.getElementById('next-btn');
             const statusSlot = document.getElementById('status-slot');
+            const reviewBtn = document.getElementById('review-btn');
             const resetBtn = document.getElementById('reset-btn');
             const STORAGE_KEY = 'calcumat_completar_restar_recent_v1';
             const FAMILY_KEY = 'calcumat_completar_restar_family_v1';
@@ -637,6 +639,7 @@
                 const mode = phase === 'sum' ? 'sum' : 'rest';
                 const isReady = promptState === 'ready';
                 const isThinking = promptState === 'thinking';
+                const isReviewing = promptState === 'reviewing';
                 const isVerified = promptState === 'verified';
                 const title = phase === 'sum'
                     ? `¿Cuánto le falta al ${ex.a} para completar ${ex.total}?`
@@ -656,7 +659,7 @@
                         <div class="grid place-items-center gap-4">
                             <p class="text-center text-xl font-semibold tracking-[-0.03em] text-[#06233f] sm:text-2xl">${title}</p>
                             ${tenFrame(ex, mode, isThinking)}
-                            ${expression(ex)}
+                            <div class="${isReviewing ? 'opacity-30' : ''}">${expression(ex)}</div>
                             ${phase === 'rest' && isVerified ? `<div class="reason-line">${ex.total} − ${ex.a} = ${ex.b} porque ${ex.a} + ${ex.b} = ${ex.total}</div>` : ''}
                         </div>
                         <div class="grid place-items-center">
@@ -672,9 +675,12 @@
                 const ready = promptState === 'ready';
                 const observing = promptState === 'observing';
                 const thinking = promptState === 'thinking';
+                const reviewing = promptState === 'reviewing';
                 const done = promptState === 'verified';
                 statusSlot.innerHTML = observing ? `<div class="hourglass">⏳</div>` : ``;
                 statusSlot.classList.toggle('hidden', !observing);
+                reviewBtn.textContent = reviewing ? 'Continuar' : 'Ver de nuevo';
+                reviewBtn.classList.toggle('hidden', !(thinking || reviewing));
                 verifyBtn.textContent = ready ? 'Iniciar ejercicio' : 'Verificar';
                 verifyBtn.classList.toggle('hidden', !(ready || thinking));
                 nextBtn.classList.toggle('hidden', !done);
@@ -753,6 +759,7 @@
 
             function updateRelationControls() {
                 statusSlot.classList.add('hidden');
+                reviewBtn.classList.add('hidden');
                 verifyBtn.textContent = 'Validar';
                 verifyBtn.classList.toggle('hidden', relationSolved || !allRelationSlotsFilled());
                 nextBtn.classList.toggle('hidden', !relationSolved);
@@ -798,6 +805,19 @@
                     promptState = 'thinking';
                     renderPrompt();
                 }, 5000);
+            }
+
+            function toggleReview() {
+                if (promptState === 'thinking') {
+                    clearTimeout(coveredTimer);
+                    promptState = 'reviewing';
+                    renderPrompt();
+                    return;
+                }
+                if (promptState === 'reviewing') {
+                    promptState = 'thinking';
+                    renderPrompt();
+                }
             }
 
             function render() {
@@ -856,12 +876,14 @@
                 `;
                 verifyBtn.classList.add('hidden');
                 nextBtn.classList.add('hidden');
+                reviewBtn.classList.add('hidden');
                 statusSlot.classList.add('hidden');
                 progressPill.textContent = 'Rutina finalizada';
             }
 
             verifyBtn.addEventListener('click', verify);
             nextBtn.addEventListener('click', next);
+            reviewBtn.addEventListener('click', toggleReview);
             resetBtn.addEventListener('click', buildRoutine);
             renderFamilyButtons();
             buildRoutine();
