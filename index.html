@@ -239,6 +239,7 @@
             font-size:clamp(2rem,4vw,3.3rem);
             box-shadow:0 18px 42px -34px rgba(15,23,42,.58);
             transition:transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+            touch-action:none;
         }
         .drop-box:not(.is-locked){ cursor:pointer; }
         .drop-box.is-filled{ background:rgba(236,254,255,.82); border-color:#0891b2; }
@@ -248,7 +249,10 @@
         .schema-circle.is-draggable{
             cursor:grab;
             transition:transform .2s ease, box-shadow .2s ease, outline-color .2s ease;
+            touch-action:none;
+            user-select:none;
         }
+        .schema-circle.is-pointer-dragging{ cursor:grabbing; opacity:.86; }
         .schema-circle.is-draggable:hover,.schema-circle.is-selected{
             transform:translateX(-50%) translateY(-3px) scale(1.02);
             outline:4px solid rgba(8,145,178,.18);
@@ -583,7 +587,7 @@
                 relationSlots = Array.from({ length:4 }, () => [null, null, null]);
                 relationCorrect = [false, false, false, false];
                 relationWrongRows = [];
-                relationFeedback = 'Arrastra los números del esquema para completar cada expresión.';
+                relationFeedback = 'Arrastra un número del esquema o tócalo y luego elige una casilla.';
                 relationSolved = false;
                 selectedSchemaValue = null;
             }
@@ -712,9 +716,51 @@
 
             function bindRelationInteractions() {
                 workspace.querySelectorAll('[data-schema-value]').forEach(button => {
+                    let pointerStart = null;
+                    let pointerMoved = false;
+
                     button.addEventListener('dragstart', event => {
                         selectedSchemaValue = Number(button.dataset.schemaValue);
                         event.dataTransfer.setData('text/plain', button.dataset.schemaValue);
+                    });
+                    button.addEventListener('pointerdown', event => {
+                        if (event.pointerType === 'mouse' && event.button !== 0) return;
+                        selectedSchemaValue = Number(button.dataset.schemaValue);
+                        pointerMoved = false;
+                        pointerStart = { x: event.clientX, y: event.clientY };
+                        button.setPointerCapture?.(event.pointerId);
+                        button.classList.add('is-pointer-dragging');
+                        workspace.querySelectorAll('[data-schema-value]').forEach(el => el.classList.toggle('is-selected', el === button));
+                    });
+                    button.addEventListener('pointermove', event => {
+                        if (!pointerStart) return;
+                        const distance = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+                        if (distance > 8) {
+                            pointerMoved = true;
+                            event.preventDefault();
+                        }
+                    });
+                    button.addEventListener('pointerup', event => {
+                        if (!pointerStart) return;
+                        button.releasePointerCapture?.(event.pointerId);
+                        button.classList.remove('is-pointer-dragging');
+                        const wasDragging = pointerMoved;
+                        pointerStart = null;
+                        pointerMoved = false;
+
+                        if (!wasDragging) return;
+                        event.preventDefault();
+
+                        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.drop-box:not(.is-locked)');
+                        if (target && workspace.contains(target)) {
+                            fillRelationSlot(target, Number(button.dataset.schemaValue));
+                        }
+                    });
+                    button.addEventListener('pointercancel', event => {
+                        pointerStart = null;
+                        pointerMoved = false;
+                        button.releasePointerCapture?.(event.pointerId);
+                        button.classList.remove('is-pointer-dragging');
                     });
                     button.addEventListener('click', () => {
                         selectedSchemaValue = Number(button.dataset.schemaValue);
